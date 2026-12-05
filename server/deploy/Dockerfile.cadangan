@@ -1,0 +1,4 @@
+# Pencadang harian basis data PPAPI (pg_dump). Konteks build = akar repositori.
+FROM postgres:16-alpine
+COPY server/deploy/cadangan.sh /cadangan.sh
+ENTRYPOINT ["/bin/sh", "/cadangan.sh"]

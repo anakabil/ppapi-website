@@ -1,0 +1,7 @@
+.git
+**/node_modules
+devtools
+shots
+**/.env
+**/*.local.json
+server/secrets

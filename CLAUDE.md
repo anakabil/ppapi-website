@@ -135,6 +135,19 @@ Repositori ini satu-satunya sumber kebenaran. Baca juga `README.md` (alur kerja)
 - Fitur: keanggotaan + Konsol Admin, Produk Pengetahuan, regulasi, 12 artikel, aplikasi anggota (data melekat ke
   akun), direktori instruktur, kegiatan (daftar hadir otomatis + sertifikat), toko & pesanan.
 
+## Migrasi ke VPS Hostinger (cabang `vps-migrasi`, mulai 05-12-2026)
+- Permintaan klien: pindahkan semua data/basis data dari Firebase ke VPS Hostinger (srv2202740, Coolify, Jakarta),
+  domain tetap `ppapi.or.id`, **terpisah dari situs lain** di VPS (proyek Coolify, jaringan, volume, DB sendiri).
+- `server/`: Node 22 + PostgreSQL 16; aturan `site/firestore.rules` dibaca apa adanya oleh `server/src/rules.js`
+  (uji pembanding emulator 1.070/1.070). Klien: `config.js` › `backend: 'vps'` memuat `assets/js/ppapi-fb.js`
+  (pengganti SDK compat); bawaan di repositori tetap `'firebase'`, Dockerfile menggantinya saat build.
+  `aksi-akun.html` = tautan verifikasi email/atur ulang sandi. Panduan: `server/README.md`.
+- Uji: `devtools/flows/vps-flow.mjs` (PostgreSQL lokal, DB berakhiran `_uji`); paket compose diuji dengan Docker
+  (sehat, cadangan + pemulihan, DB tak terjangkau dari jaringan web, impor akun + sandi Firebase).
+- Belum: deploy Coolify (klien), rahasia di Coolify (POSTGRES_PASSWORD, AUTH_SECRET, SMTP_PASS, Google OAuth,
+  parameter hash Firebase), impor data, uji di domain sementara, lalu pindah DNS (persetujuan klien).
+  Masuk via SMS tidak tersedia di mode VPS. SSH dan Docker API Hostinger tidak terjangkau dari sesi cloud.
+
 ## Pekerjaan tertunda
 - Record email Firebase di DNS Hostinger terhapus saat email Hostinger diaktifkan → pasang ulang: SPF gabungan
   `v=spf1 include:_spf.mail.hostinger.com include:_spf.firebasemail.com ~all`, TXT `firebase=ppapi-web`, CNAME

@@ -1,0 +1,80 @@
+# PPAPI di VPS (Coolify), TERPISAH dari situs lain di server yang sama:
+#  - nama proyek compose sendiri (ppapi), jaringan sendiri, volume sendiri;
+#  - PostgreSQL hanya terhubung ke jaringan internal ppapi_db (tanpa port terbuka ke luar);
+#  - cadangan harian pg_dump ke volume ppapi_cadangan (disimpan 14 hari).
+# Di Coolify: Resource baru › Docker Compose › repositori ini, Base Directory "/",
+# Docker Compose Location "/server/docker-compose.yml". Rahasia diisi di tab Environment Variables.
+name: ppapi
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://ppapi:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}@db:5432/ppapi
+      AUTH_SECRET: ${AUTH_SECRET:?isi AUTH_SECRET (acak, minimal 32 karakter)}
+      PUBLIC_URL: ${PUBLIC_URL:-https://ppapi.or.id}
+      COOKIE_SECURE: "1"
+      TRUST_PROXY: "1"
+      SMTP_HOST: ${SMTP_HOST:-smtp.hostinger.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-sekretariat@ppapi.or.id}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-PPAPI <sekretariat@ppapi.or.id>}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      FIREBASE_HASH_SIGNER_KEY: ${FIREBASE_HASH_SIGNER_KEY:-}
+      FIREBASE_HASH_SALT_SEPARATOR: ${FIREBASE_HASH_SALT_SEPARATOR:-}
+      FIREBASE_HASH_ROUNDS: ${FIREBASE_HASH_ROUNDS:-8}
+      FIREBASE_HASH_MEM_COST: ${FIREBASE_HASH_MEM_COST:-14}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [web, db]
+    expose: ["8080"]
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ppapi
+      POSTGRES_USER: ppapi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+    volumes:
+      - ppapi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ppapi -d ppapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [db]
+
+  cadangan:
+    build:
+      context: ..
+      dockerfile: server/deploy/Dockerfile.cadangan
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ppapi
+      PGDATABASE: ppapi
+      PGPASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      SIMPAN_HARI: ${SIMPAN_HARI:-14}
+    volumes:
+      - ppapi_cadangan:/cadangan
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [db]
+
+networks:
+  web: {}
+  db:
+    internal: true
+
+volumes:
+  ppapi_pgdata: {}
+  ppapi_cadangan: {}
