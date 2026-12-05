@@ -1,0 +1,16 @@
+{
+  "name": "ppapi-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Server PPAPI (VPS): API dokumen, akun, dan penyajian situs statis",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "nodemailer": "^6.9.16",
+    "pg": "^8.13.1"
+  }
+}
