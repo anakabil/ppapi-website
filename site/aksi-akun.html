@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://www.google.com; frame-src https://*.firebaseapp.com https://*.web.app https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Tindakan Akun — PPAPI</title>
+  <meta name="description" content="Verifikasi alamat email dan atur ulang kata sandi akun PPAPI.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0a0a0b">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="assets/css/pages/masuk.css">
+  <script>document.documentElement.classList.replace('no-js','js')</script>
+</head>
+<body data-page="aksi-akun" data-auth="public" data-header="solid">
+  <a class="skip-link" href="#main">Lewati ke konten utama</a>
+  <div id="site-header"></div>
+
+  <main id="main" tabindex="-1">
+    <section class="section">
+      <div class="container" style="max-width:560px">
+        <div class="card card--metal card--nodes auth-card" data-aksi-root>
+          <noscript><p class="alert alert--warn">Aktifkan JavaScript pada peramban Anda untuk melanjutkan.</p></noscript>
+
+          <div data-aksi-state="memuat">
+            <p class="eyebrow">Akun PPAPI</p>
+            <h1 class="h3">Memeriksa tautan&hellip;</h1>
+            <p>Mohon tunggu sebentar.</p>
+          </div>
+
+          <div data-aksi-state="verifikasi-ok" hidden>
+            <p class="eyebrow">Verifikasi email</p>
+            <h1 class="h3">Email berhasil diverifikasi</h1>
+            <p>Alamat <strong data-aksi-email></strong> kini tercatat sebagai milik akun Anda. Silakan lanjutkan ke dasbor anggota.</p>
+            <p><a class="btn btn--primary" href="dashboard.html" data-aksi-lanjut><span>Lanjut ke Dasbor</span></a></p>
+          </div>
+
+          <form data-aksi-state="sandi" hidden novalidate>
+            <p class="eyebrow">Atur ulang kata sandi</p>
+            <h1 class="h3">Buat kata sandi baru</h1>
+            <p>Untuk akun <strong data-aksi-email></strong>. Gunakan minimal 8 karakter.</p>
+            <div class="field">
+              <label class="field__label" for="a-pass">Kata sandi baru</label>
+              <div class="password-toggle">
+                <input class="field__control" id="a-pass" name="password" type="password" autocomplete="new-password" minlength="8" required>
+                <button type="button" class="password-toggle__btn" aria-label="Tampilkan kata sandi" aria-pressed="false" aria-controls="a-pass"><span data-icon="eye"></span></button>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field__label" for="a-pass2">Ulangi kata sandi baru</label>
+              <input class="field__control" id="a-pass2" name="password2" type="password" autocomplete="new-password" minlength="8" required>
+              <p class="field__error" data-aksi-galat-form></p>
+            </div>
+            <button class="btn btn--primary btn--block" type="submit"><span>Simpan Kata Sandi</span></button>
+          </form>
+
+          <div data-aksi-state="sandi-ok" hidden>
+            <p class="eyebrow">Atur ulang kata sandi</p>
+            <h1 class="h3">Kata sandi berhasil diubah</h1>
+            <p>Demi keamanan, semua sesi lama telah diakhiri. Silakan masuk kembali dengan kata sandi baru.</p>
+            <p><a class="btn btn--primary" href="masuk.html"><span>Masuk</span></a></p>
+          </div>
+
+          <div data-aksi-state="galat" hidden>
+            <p class="eyebrow">Akun PPAPI</p>
+            <h1 class="h3">Tautan tidak dapat dipakai</h1>
+            <p data-aksi-galat>Tautan ini tidak valid, sudah dipakai, atau sudah kedaluwarsa.</p>
+            <p>Silakan minta tautan baru dari halaman <a href="masuk.html">Masuk</a>, atau hubungi Sekretariat PPAPI bila kendala berlanjut.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/core.js" defer></script>
+  <script src="assets/js/auth.js" defer></script>
+  <script src="assets/js/pages/aksi-akun.js" defer></script>
+</body>
+</html>

@@ -612,6 +612,12 @@
       'firebase-app-check-compat.js': 'sha384-11DWt84+eRNysY+l1B5BzHSjhrmH6TESr5Ii/P0aW0rq/wlfLf2Ng+MRQfAGH2Fc'
     }
   };
+  /* akar situs: folder di atas assets/js/ tempat auth.js dimuat */
+  var AUTH_SRC = (d.currentScript && d.currentScript.src) || '';
+  function siteRoot() {
+    var m = /^(.*\/)assets\/js\/auth\.js(\?.*)?$/.exec(AUTH_SRC);
+    return m ? m[1] : new URL('./', w.location.href).href;
+  }
   function loadScript(src, integrity) {
     return new Promise(function (resolve, reject) {
       var s = d.createElement('script');
@@ -625,6 +631,11 @@
     });
   }
   async function loadSdk() {
+    /* backend 'vps': server PPAPI sendiri; lapisan pengganti lokal menyediakan API compat yang sama */
+    if (cfg.backend === 'vps') {
+      if (!w.firebase || !w.firebase.__ppapi) await loadScript(new URL('assets/js/ppapi-fb.js', siteRoot()).href);
+      return;
+    }
     var v = cfg.firebaseSdkVersion || '12.4.0';
     var base = 'https://www.gstatic.com/firebasejs/' + v + '/';
     var sri = Object.prototype.hasOwnProperty.call(SDK_SRI, v) ? SDK_SRI[v] : null;
@@ -665,7 +676,7 @@
       var fb = w.firebase;
       var fresh = !(fb.apps && fb.apps.length);
       var app = fresh ? fb.initializeApp(fbCfg) : fb.app();
-      if (fresh) activateAppCheck(fb);
+      if (fresh && cfg.backend !== 'vps') activateAppCheck(fb);
       var auth = fb.auth();
       auth.languageCode = 'id';
       var db = fb.firestore();

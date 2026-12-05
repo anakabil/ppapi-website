@@ -119,6 +119,11 @@ window.PPAPI_CONFIG = {
   // di peramban). Untuk mengaktifkan login sebenarnya, salin nilai dari
   // Firebase Console > Project settings > Your apps (lihat README.md).
   // Nilai-nilai ini bukan rahasia; keamanan data diatur oleh firestore.rules.
+  // Tempat data disimpan:
+  //   'firebase' = Firebase (Google), seperti sejak awal;
+  //   'vps'      = server PPAPI sendiri (VPS Hostinger, folder server/ di repositori).
+  // Aturan akses sama (firestore.rules); lihat server/README.md sebelum mengubah.
+  backend: 'firebase',
   firebaseSdkVersion: '12.4.0',
   firebase: {
     apiKey: 'AIzaSyA9LlK2NpjQyBdzDRR5teuytGx1AntZ8yI',

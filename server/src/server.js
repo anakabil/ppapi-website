@@ -22,11 +22,13 @@ const { AuthService, AuthError } = require('./auth');
 const ENV = process.env;
 const PORT = Number(ENV.PORT || 3000);
 const SITE_DIR = path.resolve(ENV.SITE_DIR || path.join(__dirname, '..', '..', 'site'));
+const AUTH_PER_MIN = Number(ENV.AUTH_RATE_PER_MIN || 30);
 const RULES_FILE = path.resolve(ENV.RULES_FILE || path.join(SITE_DIR, 'firestore.rules'));
 const MAX_BODY = 12 * 1024 * 1024;
 const COOKIE = '__Host-ppapi_sesi';
 const COOKIE_DEV = 'ppapi_sesi';
 const SECURE_COOKIE = ENV.COOKIE_SECURE !== '0';
+const PUBLIC_URL = String(ENV.PUBLIC_URL || 'https://ppapi.or.id').replace(/\/+$/, '');
 
 /* ------------------------------------------------------------------ bantu HTTP */
 function send(res, status, body, headers) {
@@ -153,6 +155,12 @@ async function serveStatic(req, res, urlPath) {
 
 /* ------------------------------------------------------------------ penyusunan */
 function makeMailer() {
+  if (ENV.MAIL_OUTBOX) {
+    /* khusus uji lokal: email ditulis sebagai berkas JSON, tidak dikirim */
+    fs.mkdirSync(ENV.MAIL_OUTBOX, { recursive: true });
+    let n = 0;
+    return async (m) => { fs.writeFileSync(path.join(ENV.MAIL_OUTBOX, Date.now() + '-' + (++n) + '.json'), JSON.stringify(m)); };
+  }
   if (!ENV.SMTP_HOST) {
     return async (m) => { console.warn('[email] SMTP belum diatur; email tidak dikirim:', m.subject, '->', m.to.replace(/(.).*@/, '$1***@')); };
   }
@@ -202,11 +210,6 @@ function createServer(opts) {
       if (!a) throw new AuthError('auth/no-current-user', 401);
       json(res, 200, { user: await auth.updateProfile(a.uid, { displayName: b.displayName, photoURL: b.photoURL }) });
     },
-    'POST /api/auth/me': async (req, res, b, a) => {
-      if (!a) return json(res, 200, { user: null });
-      const s = await auth.refresh(readCookie(req));
-      json(res, 200, s || { user: await auth.me(a.uid) });
-    },
     'POST /api/auth/send-verification': async (req, res, b, a) => {
       if (!a) throw new AuthError('auth/no-current-user', 401);
       json(res, 200, { ok: await auth.sendVerification(a.uid, b.continueUrl) });
@@ -215,6 +218,39 @@ function createServer(opts) {
     'POST /api/auth/verify-email': async (req, res, b) => json(res, 200, await auth.applyVerify(b.oobCode)),
     'POST /api/auth/check-reset': async (req, res, b) => json(res, 200, await auth.checkReset(b.oobCode)),
     'POST /api/auth/confirm-reset': async (req, res, b) => json(res, 200, await auth.confirmReset(b.oobCode, b.newPassword)),
+    'GET /api/auth/google/start': async (req, res, b, a, url) => {
+      const state = crypto.randomBytes(18).toString('base64url');
+      const remember = url.searchParams.get('remember') === '0' ? '0' : '1';
+      const target = auth.googleAuthUrl(state, PUBLIC_URL + '/api/auth/google/callback');
+      send(res, 302, '', { Location: target, 'Cache-Control': 'no-store',
+        'Set-Cookie': (SECURE_COOKIE ? '__Host-' : '') + 'ppapi_oauth=' + state + '.' + remember + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=600' + (SECURE_COOKIE ? '; Secure' : '') });
+    },
+    'GET /api/auth/google/callback': async (req, res, b, a, url) => {
+      const c = cookies(req)[(SECURE_COOKIE ? '__Host-' : '') + 'ppapi_oauth'] || '';
+      const [state, remember] = c.split('.');
+      const clear = (SECURE_COOKIE ? '__Host-' : '') + 'ppapi_oauth=; Path=/; Max-Age=0' + (SECURE_COOKIE ? '; Secure' : '');
+      let msg = { type: 'ppapi-google', ok: false, code: 'auth/popup-closed-by-user' };
+      const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" };
+      const cookiesOut = [clear];
+      try {
+        if (url.searchParams.get('error')) throw new AuthError('auth/popup-closed-by-user');
+        if (!state || state !== url.searchParams.get('state')) throw new AuthError('auth/invalid-credential');
+        const g = await auth.googleExchange(String(url.searchParams.get('code') || ''), PUBLIC_URL + '/api/auth/google/callback', ENV.GOOGLE_CLIENT_SECRET || '');
+        const s = await auth.signInGooglePayload(g, remember !== '0', req.headers['user-agent']);
+        cookiesOut.push(sessionCookie(s.cookie, s.persistent ? s.maxAge : null));
+        msg = { type: 'ppapi-google', ok: true };
+      } catch (e) {
+        msg.code = e instanceof AuthError ? e.code : 'auth/internal-error';
+        if (!(e instanceof AuthError)) console.error('[google]', e && e.message);
+      }
+      headers['Set-Cookie'] = cookiesOut;
+      const page = '<!doctype html><html lang="id"><meta charset="utf-8"><title>PPAPI</title><body style="font-family:sans-serif;padding:24px">' +
+        '<p>' + (msg.ok ? 'Berhasil masuk. Jendela ini akan tertutup.' : 'Gagal masuk dengan Google. Silakan tutup jendela ini dan coba lagi.') + '</p>' +
+        '<script>(function(){var m=' + JSON.stringify(msg) + ';try{if(window.opener){window.opener.postMessage(m,location.origin);window.close();return;}}catch(e){}' +
+        'if(m.ok)location.replace("/dashboard.html");})();</script></body></html>';
+      send(res, 200, page, headers);
+    },
     'GET /api/auth/config': async (req, res) => json(res, 200, { googleClientId: ENV.GOOGLE_CLIENT_ID || '', phone: false }),
 
     /* -------------------------------------------- dokumen */
@@ -258,12 +294,14 @@ function createServer(opts) {
         if (!h) return json(res, 404, { error: { code: 'not-found', message: 'endpoint tidak dikenal' } });
         const ip = clientIp(req);
         const group = url.pathname.startsWith('/api/auth/') && !/session|me|config/.test(url.pathname) ? 'auth' : 'api';
-        if (limited(ip, group, group === 'auth' ? 30 : 1200)) return json(res, 429, { error: { code: 'resource-exhausted', message: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.' } });
+        if (limited(ip, group, group === 'auth' ? AUTH_PER_MIN : 1200)) {
+          return json(res, 429, { error: { code: group === 'auth' ? 'auth/too-many-requests' : 'resource-exhausted', message: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.' } });
+        }
         /* header khusus mencegah formulir lintas situs (CSRF) memanggil API */
         if (req.method === 'POST' && req.headers['x-ppapi'] !== '1') return json(res, 403, { error: { code: 'permission-denied', message: 'header X-PPAPI wajib' } });
         const body = req.method === 'POST' ? await readBody(req) : {};
         const a = await who(req);
-        return await h(req, res, body, a);
+        return await h(req, res, body, a, url);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method Not Allowed');
       return await serveStatic(req, res, url.pathname);
@@ -278,7 +316,7 @@ async function main() {
   await store.init();
   const auth = new AuthService({
     pool: store.pool, secret: ENV.AUTH_SECRET, googleClientId: ENV.GOOGLE_CLIENT_ID, firebaseHash: firebaseHashParams(),
-    mailer: makeMailer(), publicUrl: ENV.PUBLIC_URL || 'https://ppapi.or.id'
+    mailer: makeMailer(), publicUrl: PUBLIC_URL
   });
   const server = createServer({ store, auth });
   server.listen(PORT, () => console.log('[PPAPI] server berjalan di port ' + PORT + ', situs: ' + SITE_DIR));

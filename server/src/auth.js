@@ -226,7 +226,32 @@ class AuthService {
   }
 
   async signInGoogle({ credential, remember, ua }) {
-    const g = await verifyGoogleIdToken(credential, this.googleClientId, this.fetch);
+    return this.signInGooglePayload(await verifyGoogleIdToken(credential, this.googleClientId, this.fetch), remember, ua);
+  }
+
+  /* OAuth (alur kode) di server: tukar kode dengan token Google, lalu verifikasi id_token */
+  googleAuthUrl(state, redirectUri) {
+    if (!this.googleClientId) throw new AuthError('auth/operation-not-allowed');
+    const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    u.searchParams.set('client_id', this.googleClientId);
+    u.searchParams.set('redirect_uri', redirectUri);
+    u.searchParams.set('response_type', 'code');
+    u.searchParams.set('scope', 'openid email profile');
+    u.searchParams.set('state', state);
+    u.searchParams.set('prompt', 'select_account');
+    return u.toString();
+  }
+  async googleExchange(code, redirectUri, clientSecret) {
+    const r = await this.fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: this.googleClientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }).toString()
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id_token) throw new AuthError('auth/invalid-credential');
+    return verifyGoogleIdToken(j.id_token, this.googleClientId, this.fetch);
+  }
+
+  async signInGooglePayload(g, remember, ua) {
     const email = cleanEmail(g.email);
     let u = (await this.pool.query('SELECT * FROM users WHERE google_sub = $1', [g.sub])).rows[0];
     if (!u) {
